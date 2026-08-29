@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Document Q&A</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; background: #f0f2f5; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+    .container { background: white; border-radius: 12px; padding: 30px; width: 700px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+    h1 { text-align: center; margin-bottom: 24px; color: #1a1a1a; }
+    .upload-section { border: 2px dashed #ccc; border-radius: 8px; padding: 20px; text-align: center; margin-bottom: 24px; }
+    .upload-section input { display: none; }
+    .upload-section label { cursor: pointer; color: #4f46e5; font-weight: bold; }
+    .upload-section p { color: #666; margin-top: 8px; font-size: 14px; }
+    .btn { background: #4f46e5; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; width: 100%; font-size: 16px; margin-top: 10px; }
+    .btn:hover { background: #4338ca; }
+    .btn:disabled { background: #ccc; cursor: not-allowed; }
+    .status { text-align: center; margin: 10px 0; color: #666; font-size: 14px; }
+    .chat-section { margin-top: 24px; }
+    .messages { height: 300px; overflow-y: auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+    .message { margin-bottom: 12px; }
+    .message.user { text-align: right; }
+    .message.user span { background: #4f46e5; color: white; padding: 8px 12px; border-radius: 12px 12px 0 12px; display: inline-block; max-width: 80%; }
+    .message.bot span { background: #f3f4f6; color: #1a1a1a; padding: 8px 12px; border-radius: 12px 12px 12px 0; display: inline-block; max-width: 80%; }
+    .input-row { display: flex; gap: 10px; }
+    .input-row input { flex: 1; padding: 10px; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 14px; }
+    .input-row button { background: #4f46e5; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; }
+    .input-row button:hover { background: #4338ca; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>AI Document Q&A</h1>
+
+    <div class="upload-section">
+      <input type="file" id="fileInput" accept=".pdf">
+      <label for="fileInput">Click to upload a PDF</label>
+      <p id="fileName">No file selected</p>
+      <button class="btn" id="uploadBtn" disabled>Upload Document</button>
+    </div>
+
+    <p class="status" id="status"></p>
+
+    <div class="chat-section">
+      <div class="messages" id="messages"></div>
+      <div class="input-row">
+        <input type="text" id="questionInput" placeholder="Ask a question about your document..." disabled>
+        <button id="askBtn" disabled>Ask</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById("fileInput");
+    const fileName = document.getElementById("fileName");
+    const uploadBtn = document.getElementById("uploadBtn");
+    const status = document.getElementById("status");
+    const messages = document.getElementById("messages");
+    const questionInput = document.getElementById("questionInput");
+    const askBtn = document.getElementById("askBtn");
+
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files[0]) {
+        fileName.textContent = fileInput.files[0].name;
+        uploadBtn.disabled = false;
+      }
+    });
+
+    uploadBtn.addEventListener("click", async () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+
+      const formData = new FormData();
+      formData.append("file", file);
+
+      status.textContent = "Uploading and processing...";
+      uploadBtn.disabled = true;
+
+      const res = await fetch("http://127.0.0.1:5000/upload", { method: "POST", body: formData });
+      const data = await res.json();
+
+      if (data.success) {
+        status.textContent = `Document ready. ${data.chunks} chunks processed.`;
+        questionInput.disabled = false;
+        askBtn.disabled = false;
+      } else {
+        status.textContent = data.message;
+        uploadBtn.disabled = false;
+      }
+    });
+
+    askBtn.addEventListener("click", async () => {
+      const question = questionInput.value.trim();
+      if (!question) return;
+
+      addMessage(question, "user");
+      questionInput.value = "";
+      askBtn.disabled = true;
+      addMessage("Thinking...", "bot");
+
+      const res = await fetch("http://127.0.0.1:5000/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question })
+      });
+
+      const data = await res.json();
+      messages.lastChild.remove();
+
+      if (data.success) {
+        addMessage(data.answer, "bot");
+      } else {
+        addMessage(data.message, "bot");
+      }
+
+      askBtn.disabled = false;
+    });
+
+    questionInput.addEventListener("keypress", (e) => {
+      if (e.key === "Enter") askBtn.click();
+    });
+
+    function addMessage(text, sender) {
+      const div = document.createElement("div");
+      div.className = `message ${sender}`;
+      const span = document.createElement("span");
+      span.textContent = text;
+      div.appendChild(span);
+      messages.appendChild(div);
+      messages.scrollTop = messages.scrollHeight;
+    }
+  </script>
+</body>
+</html>
