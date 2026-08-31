@@ -2,6 +2,7 @@ flask
 flask-cors
 langchain
 langchain-community
+langchain-ollama
 pymongo
 python-dotenv
 pypdf2

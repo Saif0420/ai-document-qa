@@ -6,27 +6,42 @@
   <title>AI Document Q&A</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: Arial, sans-serif; background: #f0f2f5; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
-    .container { background: white; border-radius: 12px; padding: 30px; width: 700px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+    body { font-family: Arial, sans-serif; background: #f0f2f5; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; }
+    .container { background: white; border-radius: 12px; padding: 30px; width: 750px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
     h1 { text-align: center; margin-bottom: 24px; color: #1a1a1a; }
-    .upload-section { border: 2px dashed #ccc; border-radius: 8px; padding: 20px; text-align: center; margin-bottom: 24px; }
+    .upload-section { border: 2px dashed #ccc; border-radius: 8px; padding: 20px; text-align: center; margin-bottom: 16px; }
     .upload-section input { display: none; }
     .upload-section label { cursor: pointer; color: #4f46e5; font-weight: bold; }
     .upload-section p { color: #666; margin-top: 8px; font-size: 14px; }
     .btn { background: #4f46e5; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; width: 100%; font-size: 16px; margin-top: 10px; }
     .btn:hover { background: #4338ca; }
     .btn:disabled { background: #ccc; cursor: not-allowed; }
-    .status { text-align: center; margin: 10px 0; color: #666; font-size: 14px; }
-    .chat-section { margin-top: 24px; }
-    .messages { height: 300px; overflow-y: auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
-    .message { margin-bottom: 12px; }
+    .btn-danger { background: #ef4444; margin-top: 8px; }
+    .btn-danger:hover { background: #dc2626; }
+    .status { text-align: center; margin: 10px 0; color: #666; font-size: 14px; min-height: 20px; }
+    .documents-list { margin-bottom: 16px; }
+    .documents-list h3 { font-size: 14px; color: #666; margin-bottom: 8px; }
+    .doc-item { background: #f3f4f6; padding: 8px 12px; border-radius: 6px; font-size: 13px; margin-bottom: 4px; color: #1a1a1a; }
+    .chat-section { margin-top: 16px; }
+    .chat-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .chat-header h3 { font-size: 14px; color: #666; }
+    .clear-btn { background: none; border: 1px solid #ef4444; color: #ef4444; padding: 4px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+    .clear-btn:hover { background: #ef4444; color: white; }
+    .messages { height: 320px; overflow-y: auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+    .message { margin-bottom: 16px; }
     .message.user { text-align: right; }
-    .message.user span { background: #4f46e5; color: white; padding: 8px 12px; border-radius: 12px 12px 0 12px; display: inline-block; max-width: 80%; }
-    .message.bot span { background: #f3f4f6; color: #1a1a1a; padding: 8px 12px; border-radius: 12px 12px 12px 0; display: inline-block; max-width: 80%; }
+    .message.user .bubble { background: #4f46e5; color: white; padding: 10px 14px; border-radius: 12px 12px 0 12px; display: inline-block; max-width: 80%; text-align: left; }
+    .message.bot .bubble { background: #f3f4f6; color: #1a1a1a; padding: 10px 14px; border-radius: 12px 12px 12px 0; display: inline-block; max-width: 80%; }
+    .timestamp { font-size: 11px; color: #9ca3af; margin-top: 4px; }
+    .message.user .timestamp { text-align: right; }
+    .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid #ccc; border-top-color: #4f46e5; border-radius: 50%; animation: spin 0.8s linear infinite; margin-right: 8px; vertical-align: middle; }
+    @keyframes spin { to { transform: rotate(360deg); } }
     .input-row { display: flex; gap: 10px; }
-    .input-row input { flex: 1; padding: 10px; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 14px; }
-    .input-row button { background: #4f46e5; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; }
+    .input-row input { flex: 1; padding: 10px; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 14px; outline: none; }
+    .input-row input:focus { border-color: #4f46e5; }
+    .input-row button { background: #4f46e5; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: 14px; }
     .input-row button:hover { background: #4338ca; }
+    .input-row button:disabled { background: #ccc; cursor: not-allowed; }
   </style>
 </head>
 <body>
@@ -42,7 +57,16 @@
 
     <p class="status" id="status"></p>
 
+    <div class="documents-list" id="documentsList" style="display:none">
+      <h3>Uploaded Documents</h3>
+      <div id="docsContainer"></div>
+    </div>
+
     <div class="chat-section">
+      <div class="chat-header">
+        <h3>Chat</h3>
+        <button class="clear-btn" id="clearBtn">Clear Chat</button>
+      </div>
       <div class="messages" id="messages"></div>
       <div class="input-row">
         <input type="text" id="questionInput" placeholder="Ask a question about your document..." disabled>
@@ -59,6 +83,35 @@
     const messages = document.getElementById("messages");
     const questionInput = document.getElementById("questionInput");
     const askBtn = document.getElementById("askBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const documentsList = document.getElementById("documentsList");
+    const docsContainer = document.getElementById("docsContainer");
+
+    const sessionId = "session_" + Date.now();
+
+    function getTime() {
+      return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function addMessage(text, sender) {
+      const div = document.createElement("div");
+      div.className = `message ${sender}`;
+      div.innerHTML = `
+        <div class="bubble">${text}</div>
+        <div class="timestamp">${getTime()}</div>
+      `;
+      messages.appendChild(div);
+      messages.scrollTop = messages.scrollHeight;
+    }
+
+    async function loadDocuments() {
+      const res = await fetch("http://127.0.0.1:5000/documents");
+      const data = await res.json();
+      if (data.data.length > 0) {
+        documentsList.style.display = "block";
+        docsContainer.innerHTML = data.data.map(d => `<div class="doc-item">${d.filename}</div>`).join("");
+      }
+    }
 
     fileInput.addEventListener("change", () => {
       if (fileInput.files[0]) {
@@ -81,9 +134,10 @@
       const data = await res.json();
 
       if (data.success) {
-        status.textContent = `Document ready. ${data.chunks} chunks processed.`;
+        status.textContent = `Document ready — ${data.chunks} chunks processed.`;
         questionInput.disabled = false;
         askBtn.disabled = false;
+        loadDocuments();
       } else {
         status.textContent = data.message;
         uploadBtn.disabled = false;
@@ -97,39 +151,37 @@
       addMessage(question, "user");
       questionInput.value = "";
       askBtn.disabled = true;
-      addMessage("Thinking...", "bot");
+
+      const thinkingDiv = document.createElement("div");
+      thinkingDiv.className = "message bot";
+      thinkingDiv.innerHTML = `<div class="bubble"><span class="spinner"></span>Thinking...</div>`;
+      thinkingDiv.id = "thinking";
+      messages.appendChild(thinkingDiv);
+      messages.scrollTop = messages.scrollHeight;
 
       const res = await fetch("http://127.0.0.1:5000/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question })
+        body: JSON.stringify({ question, session_id: sessionId })
       });
 
       const data = await res.json();
-      messages.lastChild.remove();
+      document.getElementById("thinking").remove();
 
-      if (data.success) {
-        addMessage(data.answer, "bot");
-      } else {
-        addMessage(data.message, "bot");
-      }
-
+      addMessage(data.success ? data.answer : data.message, "bot");
       askBtn.disabled = false;
+    });
+
+    clearBtn.addEventListener("click", async () => {
+      await fetch(`http://127.0.0.1:5000/history/${sessionId}`, { method: "DELETE" });
+      messages.innerHTML = "";
     });
 
     questionInput.addEventListener("keypress", (e) => {
       if (e.key === "Enter") askBtn.click();
     });
 
-    function addMessage(text, sender) {
-      const div = document.createElement("div");
-      div.className = `message ${sender}`;
-      const span = document.createElement("span");
-      span.textContent = text;
-      div.appendChild(span);
-      messages.appendChild(div);
-      messages.scrollTop = messages.scrollHeight;
-    }
+    loadDocuments();
   </script>
 </body>
 </html>
